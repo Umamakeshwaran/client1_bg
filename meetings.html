@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meetings — Pon V. Balaganapathy (sample)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="banner" role="note">SAMPLE DATA — placeholder content for review only.</div>
+<header class="topbar">
+  <a class="brand" href="index.html">Pon V. Balaganapathy</a>
+  <nav aria-label="Primary"><ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="meetings.html" aria-current="page">Meetings</a></li>
+    <li><a href="index.html#events">Events</a></li>
+    <li><a href="news.html">News</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+  </ul></nav>
+</header>
+<main id="main" class="section">
+  <p class="eyebrow">Schedule</p>
+  <h1 class="serif" style="font-size:44px;font-weight:500;margin:0 0 12px">Meetings with leaders</h1>
+  <p class="lead" style="color:var(--muted);margin:0 0 32px">Daily meetings with political and community leaders. Dates, times, places and short summaries.</p>
+  <ul class="list" id="meeting-list" aria-live="polite"></ul>
+</main>
+<footer>© 2026 Pon V. Balaganapathy · Sample content for review</footer>
+<script src="assets/js/content.js"></script>
+<script>
+(function () {
+  var d = Store.get();
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  var list = d.meetings.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  document.getElementById("meeting-list").innerHTML = list.length ? list.map(function (m) {
+    var dt = new Date(m.date + "T00:00:00");
+    var day = isNaN(dt) ? m.date : dt.toLocaleDateString("en-IN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+    return '<li class="item"><strong style="color:var(--brown)">' + esc(day) + ' · ' + esc(m.time) +
+      '</strong><h2 style="font-size:20px;margin:0">' + esc(m.leader) + '</h2><p style="margin:0">Where: ' + esc(m.location) +
+      '</p><p style="margin:0;color:var(--muted)">' + esc(m.summary) + '</p></li>';
+  }).join("") : '<li class="item">No meetings scheduled yet.</li>';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Staff editor — prototype</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="banner" role="note">PROTOTYPE — changes save only in this browser. Protect this page with sign-in before go-live.</div>
+<header class="topbar">
+  <a class="brand" href="index.html">← Back to public site</a>
+  <span class="note">Staff editor</span>
+</header>
+
+<main id="main" class="section" style="padding-top:20px">
+  <div class="btns" role="tablist" aria-label="Content type" style="margin-bottom:24px">
+    <button class="btn" role="tab" data-tab="meetings" aria-selected="true">Meetings</button>
+    <button class="btn" role="tab" data-tab="events" aria-selected="false">Events</button>
+    <button class="btn" role="tab" data-tab="announcements" aria-selected="false">Announcements</button>
+    <button class="btn" role="tab" data-tab="contact" aria-selected="false">Contact details</button>
+  </div>
+
+  <section id="panel" aria-live="polite"></section>
+
+  <div class="btns" style="margin-top:40px">
+    <button class="btn" id="export" type="button">Download content (JSON)</button>
+    <button class="btn" id="reset" type="button">Restore sample content</button>
+  </div>
+  <p class="note" style="margin-top:12px">Use “Download content” to back up edits. Publishing to the live site needs the backend step agreed in the plan.</p>
+</main>
+
+<script src="assets/js/content.js"></script>
+<script>
+(function () {
+  var d = Store.get();
+  var tab = "meetings";
+  var editing = null; // id being edited
+  var panel = document.getElementById("panel");
+
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function uid(){return Math.random().toString(36).slice(2,9);}
+  function save(){Store.set(d);render();}
+
+  var schemas = {
+    meetings: [["date","Date","date"],["time","Time","time"],["leader","Leader or group","text"],["location","Location","text"],["summary","Summary","textarea"]],
+    events: [["date","Date","date"],["time","Time","time"],["title","Title","text"],["venue","Venue","text"],["details","Details","textarea"]],
+    announcements: [["date","Date","date"],["title","Title","text"],["body","Text","textarea"]]
+  };
+
+  function fieldsHtml(kind, item) {
+    return schemas[kind].map(function (f) {
+      var v = item ? esc(item[f[0]]) : "";
+      var input = f[2] === "textarea"
+        ? '<textarea id="f-' + f[0] + '" rows="3">' + v + '</textarea>'
+        : '<input id="f-' + f[0] + '" type="' + f[2] + '" value="' + v + '">';
+      return '<label class="field">' + f[1] + input + '</label>';
+    }).join("");
+  }
+
+  function listHtml(kind) {
+    var items = d[kind].slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var head = schemas[kind];
+    return '<ul class="list">' + items.map(function (it) {
+      var label = it.title || it.leader || it.date;
+      return '<li class="item"><strong>' + esc(it.date) + (it.time ? ' · ' + esc(it.time) : '') + '</strong>' +
+        '<span>' + esc(label) + '</span>' +
+        '<div class="btns"><button class="btn" type="button" data-edit="' + it.id + '">Edit</button>' +
+        '<button class="btn" type="button" data-del="' + it.id + '">Delete</button></div></li>';
+    }).join("") + '</ul>';
+  }
+
+  function formHtml(kind) {
+    var item = editing ? d[kind].find(function (x) { return x.id === editing; }) : null;
+    return '<h2 class="serif" style="font-size:26px">' + (item ? 'Edit item' : 'Add new') + '</h2>' +
+      '<form class="card" id="item-form" data-kind="' + kind + '">' + fieldsHtml(kind, item) +
+      '<div class="btns"><button class="btn solid" type="submit">' + (item ? 'Save changes' : 'Add') + '</button>' +
+      (item ? '<button class="btn" type="button" id="cancel">Cancel</button>' : '') + '</div></form>';
+  }
+
+  function contactHtml() {
+    var c = d.contact;
+    return '<h2 class="serif" style="font-size:26px">Contact details</h2>' +
+      '<form class="card" id="contact-form">' +
+      '<label class="field">Mobile<input id="c-phone" value="' + esc(c.phone) + '"></label>' +
+      '<label class="field">Mobile for tel: link (with country code)<input id="c-link" value="' + esc(c.phoneLink) + '"></label>' +
+      '<label class="field">Email<input id="c-email" type="email" value="' + esc(c.email) + '"></label>' +
+      '<label class="field">Note shown to visitors<textarea id="c-note" rows="2">' + esc(c.note) + '</textarea></label>' +
+      '<div class="btns"><button class="btn solid" type="submit">Save contact details</button></div></form>';
+  }
+
+  function render() {
+    if (tab === "contact") { panel.innerHTML = contactHtml(); }
+    else { panel.innerHTML = formHtml(tab) + '<h2 class="serif" style="font-size:26px;margin-top:36px">Current items</h2>' + listHtml(tab); }
+    document.querySelectorAll("[role=tab]").forEach(function (b) {
+      b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+    });
+  }
+
+  panel.addEventListener("click", function (e) {
+    var t = e.target;
+    if (t.id === "cancel") { editing = null; render(); }
+    if (t.dataset.edit) { editing = t.dataset.edit; render(); document.getElementById("item-form").scrollIntoView({ behavior: "smooth" }); }
+    if (t.dataset.del && confirm("Delete this item? This cannot be undone.")) {
+      d[tab] = d[tab].filter(function (x) { return x.id !== t.dataset.del; });
+      editing = null; save();
+    }
+  });
+
+  panel.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (e.target.id === "contact-form") {
+      d.contact.phone = document.getElementById("c-phone").value.trim();
+      d.contact.phoneLink = document.getElementById("c-link").value.trim();
+      d.contact.email = document.getElementById("c-email").value.trim();
+      d.contact.note = document.getElementById("c-note").value.trim();
+      save(); return;
+    }
+    var kind = e.target.dataset.kind;
+    var rec = {};
+    schemas[kind].forEach(function (f) { rec[f[0]] = document.getElementById("f-" + f[0]).value.trim(); });
+    if (editing) {
+      d[kind] = d[kind].map(function (x) { return x.id === editing ? Object.assign({}, x, rec) : x; });
+      editing = null;
+    } else {
+      rec.id = uid();
+      d[kind].push(rec);
+    }
+    save();
+  });
+
+  document.querySelectorAll("[role=tab]").forEach(function (b) {
+    b.addEventListener("click", function () { tab = b.dataset.tab; editing = null; render(); });
+  });
+
+  document.getElementById("export").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify(d, null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "content-backup.json"; a.click();
+  });
+  document.getElementById("reset").addEventListener("click", function () {
+    if (confirm("Restore the sample content? Your edits in this browser will be lost.")) { Store.reset(); d = Store.get(); render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
